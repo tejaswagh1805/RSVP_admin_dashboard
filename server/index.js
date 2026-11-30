@@ -2909,12 +2909,7 @@ app.post("/api/events", async (req, res, next) => {
       const missing = [
         !title && "event name",
         !text(req.body.category, 80).trim() && "event tags",
-        !(date && time && endTime && gatesOpenTime) && "date, gates-open, start and end times",
-        !(capacity > 0) && "attendee capacity",
-        (!tracks.length || tracks.some((track) => !(Number(trackCapacities[track]) > 0))) && "at least one track with spots",
-        !imageData && "cover image",
-        !(venue.trim() && mapUrl.trim()) && "venue and Google Maps link",
-        (tracks.includes("Creators") && !influencerDeliverables.trim()) && "creator deliverables",
+        !date && "event date",
       ].filter(Boolean);
       if (missing.length) return res.status(400).json({ error: `Complete required listing fields before publishing: ${missing.join(", ")}.` });
     }
@@ -2993,7 +2988,7 @@ app.post("/api/events/:id/schedule", async (req, res, next) => {
     // They are already customer-visible, so allow an admin to schedule them again.
     // Draft and pending listings still need to meet the current publication requirements.
     if (req.body.allowIncomplete !== true && event.status !== "published" && !event.scheduledPublishAt) {
-      const missing = [!event.title && "event name", !event.category && "event tags", !(event.date && event.time && event.end_time && event.gates_open_time) && "date and all event times", !(Number(event.capacity) > 0) && "attendee capacity", (!event.tracks?.length || event.tracks.some((track) => !(Number(event.track_capacities?.[track]) > 0))) && "at least one track with spots", !event.image_data && !event.image_gallery?.length && "cover image", !(event.venue?.trim() && event.map_url?.trim()) && "venue and Google Maps link", (event.tracks?.includes("Creators") && !event.influencer_deliverables?.trim()) && "creator deliverables"].filter(Boolean);
+      const missing = [!event.title && "event name", !event.category && "event tags", !event.date && "event date"].filter(Boolean);
       if (missing.length) return res.status(400).json({ error: `Complete required listing fields before scheduling: ${missing.join(", ")}.` });
     }
     const rows = await sql`UPDATE events SET status = 'pending', scheduled_publish_at = ${time.toISOString()}, updated_at = NOW() WHERE id = ${eventId} RETURNING id, status, scheduled_publish_at AS "scheduledPublishAt"`;
@@ -3106,7 +3101,7 @@ app.patch("/api/events/:id", async (req, res, next) => {
         const event = demo.events.find((row) => row.id === id);
         if (!event) return res.status(404).json({ error: "Event not found." });
       if (status === "published" && event.status !== "published") {
-        const missing = [!title && "event name", !text(req.body.category, 80).trim() && "event tags", !(date && time && endTime && gatesOpenTime) && "date, gates-open, start and end times", !(capacity > 0) && "attendee capacity", (!tracks.length || tracks.some((track) => !(Number(trackCapacities[track]) > 0))) && "at least one track with spots", !imageData && "cover image", !(text(req.body.venue, 200).trim() && mapUrl.trim()) && "venue and Google Maps link", (tracks.includes("Creators") && !influencerDeliverables.trim()) && "creator deliverables"].filter(Boolean);
+        const missing = [!title && "event name", !text(req.body.category, 80).trim() && "event tags", !date && "event date"].filter(Boolean);
           if (missing.length) return res.status(400).json({ error: `Complete required listing fields before publishing: ${missing.join(", ")}.` });
         }
         Object.assign(event, { title, brand, venue, area, date, endDate, time, endTime, gatesOpenTime, ticketUrl, reservationPhone, creatorPassNote, ageRestriction, hashtag, applicationDeadline, actionLabel, capacity, ticketPrice, ticketCurrency, category, tracks, trackCapacities, influencerDeliverables, mapUrl, dressCode, about, included, whoIsInvited, hostNote, videoUrl: videoUrlList[0] || "", videoUrlList, imageData, imageDataList, status });
@@ -3115,7 +3110,7 @@ app.patch("/api/events/:id", async (req, res, next) => {
       }
       const previousStatus = sql ? (await sql`SELECT status FROM events WHERE id = ${id} LIMIT 1`)[0]?.status : demo.events.find((row) => row.id === id)?.status;
       if (status === "published" && previousStatus !== "published") {
-        const missing = [!title && "event name", !text(req.body.category, 80).trim() && "event tags", !(date && time && endTime && gatesOpenTime) && "date, gates-open, start and end times", !(capacity > 0) && "attendee capacity", (!tracks.length || tracks.some((track) => !(Number(trackCapacities[track]) > 0))) && "at least one track with spots", !imageData && "cover image", !(venue.trim() && mapUrl.trim()) && "venue and Google Maps link", (tracks.includes("Creators") && !influencerDeliverables.trim()) && "creator deliverables"].filter(Boolean);
+        const missing = [!title && "event name", !text(req.body.category, 80).trim() && "event tags", !date && "event date"].filter(Boolean);
         if (missing.length) return res.status(400).json({ error: `Complete required listing fields before publishing: ${missing.join(", ")}.` });
       }
       const rows = await sql`UPDATE events SET title = ${title}, brand = ${brand}, venue = ${venue}, area = ${area}, date = ${date || null}, end_date = ${endDate || null}, time = ${time}, end_time = ${endTime}, gates_open_time = ${gatesOpenTime}, ticket_url = ${ticketUrl}, reservation_phone = ${reservationPhone}, creator_pass_note = ${creatorPassNote}, age_restriction = ${ageRestriction}, hashtag = ${hashtag}, application_deadline = ${applicationDeadline || null}, action_label = ${actionLabel}, capacity = ${capacity}, ticket_price = ${ticketPrice}, ticket_currency = ${ticketCurrency}, category = ${category}, tracks = ${tracks}, track_capacities = ${JSON.stringify(trackCapacities)}::jsonb, influencer_deliverables = ${influencerDeliverables}, map_url = ${mapUrl}, dress_code = ${dressCode}, about = ${about}, included = ${included}, who_is_invited = ${whoIsInvited}, host_note = ${hostNote}, video_url = ${videoUrlList[0] || ""}, video_gallery = ${videoUrlList}, image_data = ${imageData}, image_gallery = ${imageDataList}, status = ${status}, scheduled_publish_at = CASE WHEN ${status} = 'pending' THEN scheduled_publish_at ELSE NULL END, updated_at = NOW() WHERE id = ${id} RETURNING *`;
@@ -3154,12 +3149,7 @@ app.patch("/api/events/:id", async (req, res, next) => {
       const missing = req.body.allowIncomplete === true || (event.status === "pending" && event.scheduledPublishAt) ? [] : [
         !event.title && "event name",
         !event.category && "event tags",
-        !(event.date && event.time && event.endTime && event.gatesOpenTime) && "date, gates-open, start and end times",
-        !(Number(event.capacity) > 0) && "attendee capacity",
-        (!event.tracks?.length || event.tracks.some((track) => !(Number(event.trackCapacities?.[track]) > 0))) && "at least one track with spots",
-        !event.image_data && !(event.image_gallery || event.imageDataList || event.imageGallery || []).length && "cover image",
-        !(event.venue?.trim() && event.mapUrl?.trim()) && "venue and Google Maps link",
-        (event.tracks?.includes("Creators") && !event.influencerDeliverables?.trim()) && "creator deliverables",
+        !event.date && "event date",
       ].filter(Boolean);
       if (missing.length) return res.status(400).json({ error: `Complete required listing fields before publishing: ${missing.join(", ")}.` });
     }
