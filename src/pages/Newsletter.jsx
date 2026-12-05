@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { PageIntro, EmptyState } from '../components/UI.jsx';
 
 const initialForm = { subject: '', body: '' };
+const eventSlug = (title) => String(title || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event';
 
 function normalizeAudience(payload) {
   const active = Number(payload?.active);
@@ -72,7 +73,7 @@ export default function Newsletter() {
   useEffect(() => () => { if (imagePreview) URL.revokeObjectURL(imagePreview); }, [imagePreview]);
 
   const selectedEvent = events.find((event) => event.id === eventId);
-  const eventUrl = selectedEvent ? `${siteUrl}/events/${encodeURIComponent(selectedEvent.id)}` : '';
+  const eventUrl = selectedEvent ? `${siteUrl}/events/${encodeURIComponent(eventSlug(selectedEvent.title))}` : '';
 
   function chooseImage(file) {
     setError('');
